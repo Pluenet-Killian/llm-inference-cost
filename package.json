@@ -1,0 +1,15 @@
+{
+  "name": "llm-inference-cost",
+  "version": "1.0.0",
+  "description": "Monthly cost of LLM inference compared three ways: token-billed API vs rented GPUs vs owned hardware, with real utilization and itemized overhead. Standalone open-source tool from lecompute.fr.",
+  "type": "module",
+  "main": "calc.js",
+  "exports": { ".": "./calc.js", "./models": "./models.js" },
+  "scripts": { "test": "node --test" },
+  "keywords": ["llm", "inference", "cost", "finops", "gpu", "api", "break-even", "calculator", "self-hosting"],
+  "author": "Killian Pluenet",
+  "license": "MIT",
+  "homepage": "https://lecompute.fr/couts/cout-inference-llm/",
+  "repository": { "type": "git", "url": "git+https://github.com/Pluenet-Killian/llm-inference-cost.git" },
+  "bugs": { "url": "https://github.com/Pluenet-Killian/llm-inference-cost/issues" }
+}

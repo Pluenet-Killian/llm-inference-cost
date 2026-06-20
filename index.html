@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LLM Inference Cost — API vs rented GPU vs owned hardware</title>
+    <meta name="description" content="Compare the monthly cost of LLM inference three ways: token-billed API vs rented GPUs vs owned hardware, with real utilization and itemized overhead. Open source. By LeCompute.fr." />
+    <link rel="canonical" href="https://lecompute.fr/couts/cout-inference-llm/" />
+    <style>
+      :root{--bg:#0a0e12;--panel:#11171d;--line:#1e2932;--ink:#e6edf3;--muted:#8a98a5;--accent:#4cc2ff;--win:#3fb950;--warn:#f0a35e}
+      *{box-sizing:border-box}
+      body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:2rem 1rem 4rem}
+      .wrap{max-width:880px;margin:0 auto}
+      h1{font-size:1.55rem;margin:0 0 .3rem}
+      a{color:var(--accent)}
+      .lede{color:var(--muted);margin:0 0 1.4rem}
+      form{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:1.2rem}
+      .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem}
+      label{display:block;font-size:.82rem;color:var(--muted);margin-bottom:.3rem}
+      input,select{width:100%;background:#0c1116;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.5rem;font:inherit;font-size:.95rem}
+      fieldset{border:1px solid var(--line);border-radius:10px;margin:1rem 0 0;padding:.8rem 1rem 1rem}
+      legend{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:0 .4rem}
+      .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem;margin-top:1.2rem}
+      @media(max-width:560px){.cards{grid-template-columns:1fr}}
+      .card{background:#0c1116;border:1px solid var(--line);border-radius:10px;padding:1rem;text-align:center}
+      .card.win{border-color:var(--win);box-shadow:0 0 0 1px var(--win) inset}
+      .card h3{margin:0 0 .4rem;font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+      .card .val{font-size:1.7rem;font-weight:700;font-variant-numeric:tabular-nums}
+      .card .val::before{content:"~ "}
+      .card .sub{color:var(--muted);font-size:.8rem;margin-top:.2rem}
+      .card .unit{font-size:.8rem;color:var(--muted)}
+      .verdict{margin:1rem 0 0;font-weight:700;color:var(--win)}
+      .verdict[data-win="self-host"]{color:var(--accent)}
+      .verdict[data-win="local"]{color:var(--warn)}
+      .note{color:var(--muted);font-size:.85rem;margin:.4rem 0 0}
+      .explain{margin-top:2rem;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:1.2rem}
+      .explain code{background:#0c1116;border:1px solid var(--line);border-radius:5px;padding:.1em .4em;font-size:.85em}
+      h2{font-size:.82rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+      footer{margin-top:2.2rem;color:var(--muted);font-size:.85rem;border-top:1px solid var(--line);padding-top:1.1rem}
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>LLM Inference Cost Calculator</h1>
+      <p class="lede">
+        API billed per token, GPUs you rent, or hardware you own — which is
+        cheapest at your volume? With real sustained utilization and itemized
+        overhead. The open-source companion to
+        <a href="https://lecompute.fr/couts/cout-inference-llm/">LeCompute</a>.
+        Use one currency throughout.
+      </p>
+
+      <form>
+        <div class="grid">
+          <div><label for="volume">Volume — tokens / day</label><input type="number" id="volume" min="10000" max="50000000000" step="100000" value="5000000" /></div>
+          <div><label for="apiClass">API class (preset)</label><select id="apiClass"></select></div>
+          <div><label for="apiPrice">API price / M tokens</label><input type="number" id="apiPrice" min="0.05" max="100" step="0.05" value="4" /></div>
+        </div>
+
+        <fieldset>
+          <legend>Rent &amp; self-host</legend>
+          <div class="grid">
+            <div><label for="hourly">GPU rental / hour</label><input type="number" id="hourly" min="0.2" max="50" step="0.1" value="3" /></div>
+            <div><label for="gpuPreset">Throughput (preset)</label><select id="gpuPreset"></select></div>
+            <div><label for="throughput">Sustained tokens/s / GPU</label><input type="number" id="throughput" min="50" max="100000" step="50" value="2000" /></div>
+            <div><label for="util">Sustained utilization (%)</label><input type="number" id="util" min="5" max="100" step="5" value="60" /></div>
+            <div><label for="overhead">Overhead / GPU / hour</label><input type="number" id="overhead" min="0" max="20" step="0.1" value="4" /></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Own the hardware</legend>
+          <div class="grid">
+            <div><label for="hwCost">Hardware cost (capex)</label><input type="number" id="hwCost" min="0" step="100" value="2000" /></div>
+            <div><label for="amort">Amortize over (months)</label><input type="number" id="amort" min="1" max="120" step="1" value="36" /></div>
+            <div><label for="elec">Electricity / month</label><input type="number" id="elec" min="0" step="5" value="15" /></div>
+          </div>
+        </fieldset>
+
+        <div class="cards">
+          <div class="card" data-opt="api"><h3>API</h3><div class="val" id="apiCost">0</div><div class="unit">/ month</div></div>
+          <div class="card" data-opt="self-host"><h3>Rented GPU</h3><div class="val" id="selfCost">0</div><div class="unit">/ month</div><div class="sub" id="selfGpus">1 GPU</div></div>
+          <div class="card" data-opt="local"><h3>Owned</h3><div class="val" id="localCost">0</div><div class="unit">/ month</div></div>
+        </div>
+
+        <p class="verdict" id="verdict">—</p>
+        <p class="note" id="note"></p>
+      </form>
+
+      <section class="explain">
+        <h2>The model</h2>
+        <ul>
+          <li><strong>API</strong> = <code>tokens/day × 30 × price_per_Mtok / 1e6</code>.</li>
+          <li><strong>Rented</strong> = <code>ceil(volume / (throughput × util × 86400)) × (rental + overhead) × 24 × 30</code>. The two terms that decide it: <em>sustained utilization</em> (a GPU at 10% load costs ~10× per token vs 90%) and the <em>overhead</em> on top of the sticker rental — network, storage, orchestration, and amortized on-call.</li>
+          <li><strong>Owned</strong> = <code>capex / amort_months + electricity</code> — the "buy a box" case.</li>
+        </ul>
+        <p>
+          Why utilization, not the hourly rate, is what usually decides API vs self-host:
+          <a href="https://lecompute.fr/couts/cout-inference-llm/">the cost write-up</a>.
+          Current EU GPU rental prices (open data):
+          <a href="https://github.com/Pluenet-Killian/lecompute-benchmarks">lecompute-benchmarks</a>.
+        </p>
+      </section>
+
+      <footer>
+        Part of <a href="https://lecompute.fr">LeCompute</a> — the French-language blog on AI compute infrastructure.
+        Methodology: <a href="https://lecompute.fr/methode/">lecompute.fr/methode</a>. MIT licensed.
+      </footer>
+    </div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
